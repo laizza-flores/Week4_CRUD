@@ -1,5 +1,7 @@
 
 using System;
+using System.IO;
+using System.Text;
 using System.Windows.Forms;
 using Microsoft.Data.SqlClient;
 
@@ -9,6 +11,8 @@ namespace Week4_CRUD
     {
         private readonly StudentRepository repository =
             new StudentRepository();
+
+        private string signedInUser = "";
 
         public Form1()
         {
@@ -30,6 +34,9 @@ namespace Week4_CRUD
             btnRefresh.Click -= btnRefresh_Click;
             btnRefresh.Click += btnRefresh_Click;
 
+            btnExport.Click -= btnExport_Click;
+            btnExport.Click += btnExport_Click;
+
             dgvStudents.CellClick -= dgvStudents_CellClick;
             dgvStudents.CellClick += dgvStudents_CellClick;
 
@@ -50,13 +57,29 @@ namespace Week4_CRUD
                 DataGridViewAutoSizeColumnsMode.Fill;
         }
 
+        // SIGNED-IN USER AND VERSION
+        public Form1(string username) : this()
+        {
+            signedInUser = username;
+
+            this.Text = "Campus Student Records - " +
+                username + " | Version " +
+                Application.ProductVersion.Split('+')[0];
+        }
+
+        // FORM LOAD
         private void Form1_Load(object? sender, EventArgs e)
         {
             LoadStudents();
+            LoadSavedCourse();
+
+            AppLogger.Log("INFO",
+                $"Main form opened by {signedInUser}");
+
             txtFullName.Focus();
         }
 
-        // READ
+        // READ STUDENT RECORDS
         private void LoadStudents()
         {
             try
@@ -66,17 +89,29 @@ namespace Week4_CRUD
                 dgvStudents.DataSource = null;
                 dgvStudents.DataSource = students;
 
-                dgvStudents.Columns["StudentId"].HeaderText =
-                    "Student ID";
+                if (dgvStudents.Columns["StudentId"] is
+                    DataGridViewColumn idColumn)
+                {
+                    idColumn.HeaderText = "Student ID";
+                }
 
-                dgvStudents.Columns["FullName"].HeaderText =
-                    "Full Name";
+                if (dgvStudents.Columns["FullName"] is
+                    DataGridViewColumn nameColumn)
+                {
+                    nameColumn.HeaderText = "Full Name";
+                }
 
-                dgvStudents.Columns["Course"].HeaderText =
-                    "Course";
+                if (dgvStudents.Columns["Course"] is
+                    DataGridViewColumn courseColumn)
+                {
+                    courseColumn.HeaderText = "Course";
+                }
 
-                dgvStudents.Columns["YearLevel"].HeaderText =
-                    "Year Level";
+                if (dgvStudents.Columns["YearLevel"] is
+                    DataGridViewColumn yearColumn)
+                {
+                    yearColumn.HeaderText = "Year Level";
+                }
 
                 lblCount.Text = students.Count.ToString("D2");
 
@@ -105,7 +140,9 @@ namespace Week4_CRUD
                 string.IsNullOrWhiteSpace(course) ||
                 string.IsNullOrWhiteSpace(year))
             {
-                ShowWarning("Please complete all required fields.");
+                ShowWarning(
+                    "Please complete all required fields.");
+
                 return false;
             }
 
@@ -138,7 +175,8 @@ namespace Week4_CRUD
 
             if (yearLevel < 1 || yearLevel > 4)
             {
-                ShowWarning("Year level must be between 1 and 4.");
+                ShowWarning(
+                    "Year level must be between 1 and 4.");
 
                 txtYearLevel.Focus();
                 return false;
@@ -147,7 +185,7 @@ namespace Week4_CRUD
             return true;
         }
 
-        // CREATE
+        // CREATE STUDENT
         private void btnAdd_Click(object? sender, EventArgs e)
         {
             if (!ValidateInput(out int yearLevel))
@@ -164,6 +202,11 @@ namespace Week4_CRUD
             {
                 if (repository.Add(student))
                 {
+                    SaveLastCourse(student.Course);
+
+                    AppLogger.Log("INFO",
+                        $"Student added by {signedInUser}");
+
                     ClearFields();
                     LoadStudents();
 
@@ -178,7 +221,8 @@ namespace Week4_CRUD
                 }
                 else
                 {
-                    ShowWarning("The student could not be added.");
+                    ShowWarning(
+                        "The student could not be added.");
                 }
             }
             catch (SqlException)
@@ -187,7 +231,7 @@ namespace Week4_CRUD
             }
         }
 
-        // SELECT RECORD
+        // GET SELECTED STUDENT
         private Student? GetSelectedStudent()
         {
             if (dgvStudents.SelectedRows.Count == 0)
@@ -197,8 +241,10 @@ namespace Week4_CRUD
                 .DataBoundItem as Student;
         }
 
+        // SELECT STUDENT RECORD
         private void dgvStudents_CellClick(
-            object? sender, DataGridViewCellEventArgs e)
+            object? sender,
+            DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0)
                 return;
@@ -215,17 +261,21 @@ namespace Week4_CRUD
             txtYearLevel.Text = student.YearLevel.ToString();
 
             lblStatus.Text =
-                "Status: Selected Student ID " + student.StudentId;
+                "Status: Selected Student ID " +
+                student.StudentId;
         }
 
-        // UPDATE
-        private void btnUpdate_Click(object? sender, EventArgs e)
+        // UPDATE STUDENT
+        private void btnUpdate_Click(
+            object? sender, EventArgs e)
         {
             Student? selected = GetSelectedStudent();
 
             if (selected == null)
             {
-                ShowWarning("Please select a student to update.");
+                ShowWarning(
+                    "Please select a student to update.");
+
                 return;
             }
 
@@ -244,6 +294,12 @@ namespace Week4_CRUD
             {
                 if (repository.Update(student))
                 {
+                    SaveLastCourse(student.Course);
+
+                    AppLogger.Log("INFO",
+                        $"Student ID {student.StudentId} " +
+                        $"updated by {signedInUser}");
+
                     ClearFields();
                     LoadStudents();
 
@@ -258,7 +314,8 @@ namespace Week4_CRUD
                 }
                 else
                 {
-                    ShowWarning("The selected record was not updated.");
+                    ShowWarning(
+                        "The selected record was not updated.");
                 }
             }
             catch (SqlException)
@@ -267,19 +324,23 @@ namespace Week4_CRUD
             }
         }
 
-        // DELETE
-        private void btnDelete_Click(object? sender, EventArgs e)
+        // DELETE STUDENT
+        private void btnDelete_Click(
+            object? sender, EventArgs e)
         {
             Student? student = GetSelectedStudent();
 
             if (student == null)
             {
-                ShowWarning("Please select a student to delete.");
+                ShowWarning(
+                    "Please select a student to delete.");
+
                 return;
             }
 
             DialogResult result = MessageBox.Show(
-                "Delete the record of " + student.FullName + "?",
+                "Delete the record of " +
+                student.FullName + "?",
                 "Confirm Deletion",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question,
@@ -287,7 +348,12 @@ namespace Week4_CRUD
 
             if (result != DialogResult.Yes)
             {
-                lblStatus.Text = "Status: Deletion canceled.";
+                lblStatus.Text =
+                    "Status: Deletion canceled.";
+
+                AppLogger.Log("INFO",
+                    $"Deletion canceled by {signedInUser}");
+
                 return;
             }
 
@@ -295,6 +361,10 @@ namespace Week4_CRUD
             {
                 if (repository.Delete(student.StudentId))
                 {
+                    AppLogger.Log("INFO",
+                        $"Student ID {student.StudentId} " +
+                        $"deleted by {signedInUser}");
+
                     ClearFields();
                     LoadStudents();
 
@@ -309,7 +379,8 @@ namespace Week4_CRUD
                 }
                 else
                 {
-                    ShowWarning("The selected record was not deleted.");
+                    ShowWarning(
+                        "The selected record was not deleted.");
                 }
             }
             catch (SqlException)
@@ -318,7 +389,7 @@ namespace Week4_CRUD
             }
         }
 
-        // CLEAR
+        // CLEAR INPUT FIELDS
         private void ClearFields()
         {
             txtFullName.Clear();
@@ -331,22 +402,220 @@ namespace Week4_CRUD
             txtFullName.Focus();
         }
 
-        private void btnClear_Click(object? sender, EventArgs e)
+        private void btnClear_Click(
+            object? sender, EventArgs e)
         {
             ClearFields();
-            lblStatus.Text = "Status: Input fields cleared.";
+
+            lblStatus.Text =
+                "Status: Input fields cleared.";
         }
 
-        // REFRESH
-        private void btnRefresh_Click(object? sender, EventArgs e)
+        // REFRESH RECORDS
+        private void btnRefresh_Click(
+            object? sender, EventArgs e)
         {
             ClearFields();
             LoadStudents();
+
+            AppLogger.Log("INFO",
+                $"Records refreshed by {signedInUser}");
+        }
+
+        // SAVE LAST COURSE TO APPDATA
+        private void SaveLastCourse(string course)
+        {
+            try
+            {
+                AppSettings.SaveCourse(course);
+
+                AppLogger.Log("INFO",
+                    $"Course setting saved by {signedInUser}");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                AppLogger.Log("ERROR",
+                    $"Settings save failed: {signedInUser}");
+
+                MessageBox.Show(
+                    "Unable to save settings. Access denied.",
+                    "File Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (IOException)
+            {
+                AppLogger.Log("ERROR",
+                    $"Settings save failed: {signedInUser}");
+
+                MessageBox.Show(
+                    "Unable to save the course setting.",
+                    "File Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+        }
+
+        // LOAD SAVED COURSE FROM APPDATA
+        private void LoadSavedCourse()
+        {
+            try
+            {
+                txtCourse.Text = AppSettings.LoadCourse();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                AppLogger.Log("ERROR",
+                    $"Settings access denied: {signedInUser}");
+
+                MessageBox.Show(
+                    "Unable to access saved settings.",
+                    "File Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (IOException)
+            {
+                AppLogger.Log("ERROR",
+                    $"Settings read failed: {signedInUser}");
+
+                MessageBox.Show(
+                    "Unable to load the saved course.",
+                    "File Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+        }
+
+        // EXPORT CSV REPORT
+        private void btnExport_Click(
+            object? sender, EventArgs e)
+        {
+            using SaveFileDialog dialog =
+                new SaveFileDialog();
+
+            dialog.Title = "Export Student Records";
+            dialog.Filter = "CSV Files (*.csv)|*.csv";
+            dialog.FileName = "StudentRecords.csv";
+            dialog.DefaultExt = "csv";
+            dialog.AddExtension = true;
+
+            dialog.InitialDirectory =
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder.MyDocuments);
+
+            if (dialog.ShowDialog() != DialogResult.OK)
+            {
+                lblStatus.Text =
+                    "Status: Export canceled.";
+
+                return;
+            }
+
+            try
+            {
+                var students = repository.GetAll();
+
+                StringBuilder csv = new StringBuilder();
+
+                // CSV header
+                csv.AppendLine(
+                    "Student ID,Full Name,Course,Year Level");
+
+                // CSV records
+                foreach (var student in students)
+                {
+                    csv.AppendLine(
+                        $"{student.StudentId}," +
+                        $"{CsvField(student.FullName)}," +
+                        $"{CsvField(student.Course)}," +
+                        $"{student.YearLevel}");
+                }
+
+                File.WriteAllText(
+                    dialog.FileName,
+                    csv.ToString(),
+                    new UTF8Encoding(true));
+
+                AppLogger.Log("INFO",
+                    $"CSV report exported by {signedInUser}");
+
+                lblStatus.Text =
+                    "Status: Student records exported successfully.";
+
+                MessageBox.Show(
+                    "Student records exported successfully.\n\n" +
+                    "Saved to:\n" + dialog.FileName,
+                    "Export Successful",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                AppLogger.Log("ERROR",
+                    $"CSV export access denied: {signedInUser}");
+
+                lblStatus.Text =
+                    "Status: CSV export failed.";
+
+                MessageBox.Show(
+                    "Access denied. Please choose another folder.",
+                    "Export Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (IOException)
+            {
+                AppLogger.Log("ERROR",
+                    $"CSV export failed: {signedInUser}");
+
+                lblStatus.Text =
+                    "Status: CSV export failed.";
+
+                MessageBox.Show(
+                    "Unable to save the CSV report. " +
+                    "Make sure the file is not open in Excel.",
+                    "Export Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (SqlException)
+            {
+                ShowDatabaseError();
+            }
+        }
+
+        // CSV FIELD FORMATTING
+        private string CsvField(string value)
+        {
+            value = value ?? "";
+
+            string trimmed = value.TrimStart();
+
+            // Reduce spreadsheet formula injection risks.
+            if (trimmed.StartsWith("=") ||
+                trimmed.StartsWith("+") ||
+                trimmed.StartsWith("-") ||
+                trimmed.StartsWith("@") ||
+                value.StartsWith("\t") ||
+                value.StartsWith("\r") ||
+                value.StartsWith("\n"))
+            {
+                value = "'" + value;
+            }
+
+            // Preserve commas and quotation marks.
+            return "\"" +
+                value.Replace("\"", "\"\"") +
+                "\"";
         }
 
         // WARNING MESSAGE
         private void ShowWarning(string message)
         {
+            AppLogger.Log("WARNING",
+                $"{signedInUser}: {message}");
+
             lblStatus.Text = "Status: " + message;
 
             MessageBox.Show(
@@ -359,7 +628,11 @@ namespace Week4_CRUD
         // DATABASE ERROR
         private void ShowDatabaseError()
         {
-            lblStatus.Text = "Status: Database operation failed.";
+            AppLogger.Log("ERROR",
+                $"Database operation failed: {signedInUser}");
+
+            lblStatus.Text =
+                "Status: Database operation failed.";
 
             MessageBox.Show(
                 "Unable to complete the database operation. " +
