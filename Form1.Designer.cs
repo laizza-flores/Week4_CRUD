@@ -98,9 +98,9 @@ namespace Week4_CRUD
             lblHeading.ForeColor = Color.FromArgb(64, 60, 51);
             lblHeading.Location = new Point(25, 43);
             lblHeading.Name = "lblHeading";
-            lblHeading.Size = new Size(364, 60);
+            lblHeading.Size = new Size(540, 60);
             lblHeading.TabIndex = 1;
-            lblHeading.Text = "Student Records";
+            lblHeading.Text = "Campus Student Records";
             // 
             // lblSubtitle
             // 
