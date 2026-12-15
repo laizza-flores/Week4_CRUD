@@ -128,6 +128,7 @@ namespace Week4_CRUD
         }
 
         // INPUT VALIDATION
+        // Improved for Week 7-8
         private bool ValidateInput(out int yearLevel)
         {
             yearLevel = 0;
@@ -136,16 +137,37 @@ namespace Week4_CRUD
             string course = txtCourse.Text.Trim();
             string year = txtYearLevel.Text.Trim();
 
-            if (string.IsNullOrWhiteSpace(fullName) ||
-                string.IsNullOrWhiteSpace(course) ||
-                string.IsNullOrWhiteSpace(year))
+            // Check if full name is empty
+            if (string.IsNullOrWhiteSpace(fullName))
             {
                 ShowWarning(
-                    "Please complete all required fields.");
+                    "Please enter the student's full name.");
 
+                txtFullName.Focus();
                 return false;
             }
 
+            // Check if course is empty
+            if (string.IsNullOrWhiteSpace(course))
+            {
+                ShowWarning(
+                    "Please enter the student's course.");
+
+                txtCourse.Focus();
+                return false;
+            }
+
+            // Check if year level is empty
+            if (string.IsNullOrWhiteSpace(year))
+            {
+                ShowWarning(
+                    "Please enter the year level.");
+
+                txtYearLevel.Focus();
+                return false;
+            }
+
+            // Check full name length
             if (fullName.Length > 100)
             {
                 ShowWarning(
@@ -155,6 +177,7 @@ namespace Week4_CRUD
                 return false;
             }
 
+            // Check course length
             if (course.Length > 20)
             {
                 ShowWarning(
@@ -164,6 +187,7 @@ namespace Week4_CRUD
                 return false;
             }
 
+            // Check if year level is numeric
             if (!int.TryParse(year, out yearLevel))
             {
                 ShowWarning(
@@ -173,6 +197,7 @@ namespace Week4_CRUD
                 return false;
             }
 
+            // Check valid year level range
             if (yearLevel < 1 || yearLevel > 4)
             {
                 ShowWarning(
@@ -592,7 +617,7 @@ namespace Week4_CRUD
 
             string trimmed = value.TrimStart();
 
-            // Reduce spreadsheet formula injection risks.
+            // Reduce spreadsheet formula injection risks
             if (trimmed.StartsWith("=") ||
                 trimmed.StartsWith("+") ||
                 trimmed.StartsWith("-") ||
@@ -604,7 +629,7 @@ namespace Week4_CRUD
                 value = "'" + value;
             }
 
-            // Preserve commas and quotation marks.
+            // Preserve commas and quotation marks
             return "\"" +
                 value.Replace("\"", "\"\"") +
                 "\"";
